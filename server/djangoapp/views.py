@@ -1,20 +1,13 @@
-# Uncomment the required imports before adding the code
-
-# from django.shortcuts import render
-# from django.http import HttpResponseRedirect, HttpResponse
-# from django.contrib.auth.models import User
-# from django.shortcuts import get_object_or_404, render, redirect
-# from django.contrib.auth import logout
-# from django.contrib import messages
-# from datetime import datetime
-
-from django.http import JsonResponse
-from django.contrib.auth import login, authenticate
+from django.shortcuts import render, get_object_or_404, redirect
+from django.http import HttpResponseRedirect, HttpResponse, JsonResponse
+from django.contrib.auth.models import User
+from django.contrib.auth import logout, login, authenticate
+from django.contrib import messages
+from django.views.decorators.csrf import csrf_exempt
+from datetime import datetime
 import logging
 import json
-from django.views.decorators.csrf import csrf_exempt
-# from .populate import initiate
-
+from .populate import initiate
 
 # Get an instance of a logger
 logger = logging.getLogger(__name__)
@@ -25,27 +18,75 @@ logger = logging.getLogger(__name__)
 # Create a `login_request` view to handle sign in request
 @csrf_exempt
 def login_user(request):
-    # Get username and password from request.POST dictionary
-    data = json.loads(request.body)
-    username = data['userName']
-    password = data['password']
-    # Try to check if provide credential can be authenticated
+    if request.method != "POST":
+        return JsonResponse({"error": "POST request required"}, status=405)
+
+    try:
+        data = json.loads(request.body)
+        username = data["userName"]
+        password = data["password"]
+    except (json.JSONDecodeError, KeyError, TypeError):
+        return JsonResponse(
+            {"error": "Invalid JSON or missing userName/password"}, status=400
+        )
+
+    # Try to check if provided credential can be authenticated
     user = authenticate(username=username, password=password)
-    data = {"userName": username}
     if user is not None:
         # If user is valid, call login method to login current user
         login(request, user)
-        data = {"userName": username, "status": "Authenticated"}
-    return JsonResponse(data)
+        return JsonResponse({"userName": username, "status": "Authenticated"})
+
+    return JsonResponse({"userName": username, "status": "Failed"})
+
 
 # Create a `logout_request` view to handle sign out request
-# def logout_request(request):
-# ...
+def logout_request(request):
+    logout(request)
+    return JsonResponse({"userName": ""})
+
 
 # Create a `registration` view to handle sign up request
-# @csrf_exempt
-# def registration(request):
-# ...
+@csrf_exempt
+def registration(request):
+    if request.method != "POST":
+        return JsonResponse({"error": "POST request required"}, status=405)
+
+    try:
+        data = json.loads(request.body)
+        username = data["userName"]
+        password = data["password"]
+        first_name = data["firstName"]
+        last_name = data["lastName"]
+        email = data["email"]
+    except (json.JSONDecodeError, KeyError, TypeError):
+        return JsonResponse(
+            {"error": "Invalid JSON or missing required fields"}, status=400
+        )
+
+    username_exist = User.objects.filter(username=username).exists()
+    email_exist = User.objects.filter(email=email).exists()
+
+    if username_exist:
+        logger.debug("%s is already registered", username)
+        return JsonResponse(
+            {"userName": username, "error": "Already Registered"}
+        )
+
+    if email_exist:
+        return JsonResponse(
+            {"userName": username, "error": "Email Already Registered"}
+        )
+
+    user = User.objects.create_user(
+        username=username,
+        first_name=first_name,
+        last_name=last_name,
+        password=password,
+        email=email,
+    )
+    login(request, user)
+    return JsonResponse({"userName": username, "status": "Authenticated"})
 
 # # Update the `get_dealerships` view to render the index page with
 # a list of dealerships
