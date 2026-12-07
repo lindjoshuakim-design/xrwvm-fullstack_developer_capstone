@@ -34,16 +34,14 @@ def get_request(endpoint, **kwargs):
 
 
 def analyze_review_sentiments(text):
-    encoded_text = quote(text, safe="")
-    request_url = f"{sentiment_analyzer_url}/analyze/{encoded_text}"
-    print(f"GET sentiment from {request_url}")
+    request_url = sentiment_analyzer_url+"analyze/"+text
     try:
-        response = requests.get(request_url, timeout=10)
-        response.raise_for_status()
+        # Call get method of requests library with URL and parameters
+        response = requests.get(request_url)
         return response.json()
-    except requests.RequestException as err:
-        print(f"Network exception occurred: {err}")
-        return None
+    except Exception as err:
+        print(f"Unexpected {err=}, {type(err)=}")
+        print("Network exception occurred")
 
 
 def post_review(data_dict):
