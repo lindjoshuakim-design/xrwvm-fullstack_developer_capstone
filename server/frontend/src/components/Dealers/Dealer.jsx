@@ -1,177 +1,108 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { useParams, Link } from 'react-router-dom';
-import './Dealers.css';
+import React, { useState, useEffect } from 'react';
+import { useParams } from 'react-router-dom';
+import "./Dealers.css";
+import "../assets/style.css";
+import positive_icon from "../assets/positive.png";
+import neutral_icon from "../assets/neutral.png";
+import negative_icon from "../assets/negative.png";
+import review_icon from "../assets/reviewicon.png";
+import Header from '../Header/Header';
 
 const Dealer = () => {
-  const { id } = useParams();
-  const [dealer, setDealer] = useState(null);
+  const [dealer, setDealer] = useState({});
   const [reviews, setReviews] = useState([]);
   const [unreviewed, setUnreviewed] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [userName, setUserName] = useState('');
+  const [postReview, setPostReview] = useState(<></>);
 
-  useEffect(() => {
-    const savedUser = sessionStorage.getItem('username');
-    if (savedUser) {
-      setIsLoggedIn(true);
-      setUserName(savedUser);
-    }
-  }, []);
+  let curr_url = window.location.href;
+  let root_url = curr_url.substring(0, curr_url.indexOf("dealer"));
+  let params = useParams();
+  let id = params.id;
+  let dealer_url = root_url + `djangoapp/dealer/${id}`;
+  let reviews_url = root_url + `djangoapp/reviews/dealer/${id}`;
+  let post_review = root_url + `postreview/${id}`;
 
-  const fetchDealerAndReviews = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [dealerRes, reviewsRes] = await Promise.all([
-        fetch(`/djangoapp/dealer/${id}`),
-        fetch(`/djangoapp/reviews/dealer/${id}`),
-      ]);
+  const get_dealer = async () => {
+    const res = await fetch(dealer_url, {
+      method: "GET"
+    });
+    const retobj = await res.json();
 
-      const dealerData = await dealerRes.json();
-      if (dealerData.status === 200) {
-        const dealerObj = Array.isArray(dealerData.dealer)
-          ? dealerData.dealer[0]
-          : dealerData.dealer;
-        setDealer(dealerObj || null);
-      }
-
-      const reviewsData = await reviewsRes.json();
-      if (reviewsData.status === 200 && Array.isArray(reviewsData.reviews)) {
-        if (reviewsData.reviews.length > 0) {
-          setReviews(reviewsData.reviews);
-          setUnreviewed(false);
-        } else {
-          setReviews([]);
-          setUnreviewed(true);
-        }
-      } else {
-        setReviews([]);
-        setUnreviewed(true);
-      }
-    } catch (err) {
-      console.error('Error fetching dealer details or reviews:', err);
-      setUnreviewed(true);
-    } finally {
-      setLoading(false);
-    }
-  }, [id]);
-
-  useEffect(() => {
-    fetchDealerAndReviews();
-  }, [fetchDealerAndReviews]);
-
-  const handleLogout = async () => {
-    try {
-      await fetch('/djangoapp/logout/');
-    } catch (err) {
-      console.error('Logout error:', err);
-    } finally {
-      sessionStorage.removeItem('username');
-      setIsLoggedIn(false);
-      setUserName('');
+    if (retobj.status === 200) {
+      let dealerobjs = Array.from(retobj.dealer);
+      setDealer(dealerobjs[0]);
     }
   };
 
+  const get_reviews = async () => {
+    const res = await fetch(reviews_url, {
+      method: "GET"
+    });
+    const retobj = await res.json();
+
+    if (retobj.status === 200) {
+      if (retobj.reviews.length > 0) {
+        setReviews(retobj.reviews);
+      } else {
+        setUnreviewed(true);
+      }
+    }
+  };
+
+  const senti_icon = (sentiment) => {
+    let icon =
+      sentiment === "positive"
+        ? positive_icon
+        : sentiment === "negative"
+        ? negative_icon
+        : neutral_icon;
+    return icon;
+  };
+
+  useEffect(() => {
+    get_dealer();
+    get_reviews();
+    if (sessionStorage.getItem("username")) {
+      setPostReview(
+        <a href={post_review}>
+          <img
+            src={review_icon}
+            style={{ width: '10%', marginLeft: '10px', marginTop: '10px' }}
+            alt='Post Review'
+          />
+        </a>
+      );
+    }
+  }, []);
+
   return (
-    <div style={{ padding: '20px', fontFamily: 'sans-serif' }}>
-      {/* Top Navigation Bar */}
-      <nav
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: '20px',
-          flexWrap: 'wrap',
-          padding: '12px 20px',
-          backgroundColor: '#f8f9fa',
-          borderBottom: '1px solid #dee2e6',
-          marginBottom: '20px',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
-          <h2 style={{ margin: 0 }}>Dealership Details</h2>
-          <div style={{ display: 'flex', gap: '12px' }}>
-            <Link to="/">Home</Link>
-            <Link to="/dealers">Dealers</Link>
-            <Link to="/about">About Us</Link>
-            <Link to="/contact">Contact Us</Link>
-          </div>
-        </div>
-
-        <div>
-          {isLoggedIn ? (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
-              <span>
-                Welcome, <strong>{userName}</strong>
-              </span>
-              <button
-                type="button"
-                onClick={handleLogout}
-                style={{ padding: '6px 12px', cursor: 'pointer' }}
-              >
-                Logout
-              </button>
-            </div>
-          ) : (
-            <Link to="/login">Login</Link>
-          )}
-        </div>
-      </nav>
-
-      {/* Dealer Header & Post Review Button */}
-      {loading ? (
-        <p>Loading dealer details...</p>
-      ) : dealer ? (
-        <div style={{ marginBottom: '24px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
-            <h1 style={{ margin: 0 }}>{dealer.full_name}</h1>
-            {isLoggedIn && (
-              <Link
-                to={`/postreview/${id}`}
-                style={{
-                  padding: '8px 14px',
-                  backgroundColor: '#28a745',
-                  color: 'white',
-                  textDecoration: 'none',
-                  borderRadius: '4px',
-                  fontSize: '14px',
-                }}
-              >
-                Post a Review
-              </Link>
-            )}
-          </div>
-          <p style={{ color: '#555', marginTop: '6px' }}>
-            {dealer.city}, {dealer.address}, Zip - {dealer.zip}, {dealer.state}
-          </p>
-        </div>
-      ) : (
-        <p>Dealer not found.</p>
-      )}
-
-      {/* Reviews Section */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px' }}>
-        {loading ? null : unreviewed ? (
+    <div style={{ margin: "20px" }}>
+      <Header />
+      <div style={{ marginTop: "10px" }}>
+        <h1 style={{ color: "grey" }}>
+          {dealer.full_name}
+          {postReview}
+        </h1>
+        <h4 style={{ color: "grey" }}>
+          {dealer['city']}, {dealer['address']}, Zip - {dealer['zip']}, {dealer['state']}
+        </h4>
+      </div>
+      <div className="reviews_panel">
+        {reviews.length === 0 && unreviewed === false ? (
+          <text>Loading Reviews....</text>
+        ) : unreviewed === true ? (
           <div>No reviews yet!</div>
         ) : (
-          reviews.map((review, index) => (
-            <div
-              key={review.id || index}
-              style={{
-                border: '1px solid #dee2e6',
-                borderRadius: '6px',
-                padding: '16px',
-                width: '300px',
-                backgroundColor: '#ffffff',
-                boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
-              }}
-            >
-              <div style={{ fontWeight: 'bold', marginBottom: '8px', color: '#0056b3' }}>
-                {review.sentiment ? `Sentiment: ${review.sentiment}` : 'Customer Review'}
-              </div>
-              <p style={{ margin: '0 0 12px 0' }}>{review.review}</p>
-              <div style={{ fontSize: '13px', color: '#666' }}>
-                <strong>{review.name}</strong> — {review.car_make} {review.car_model} ({review.car_year})
+          reviews.map((review) => (
+            <div className="review_panel" key={review.id}>
+              <img
+                src={senti_icon(review.sentiment)}
+                className="emotion_icon"
+                alt="Sentiment"
+              />
+              <div className="review">{review.review}</div>
+              <div className="reviewer">
+                {review.name} {review.car_make} {review.car_model} {review.car_year}
               </div>
             </div>
           ))
