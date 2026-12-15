@@ -31,7 +31,7 @@ jobs:
       - name: Run Linter
         run: |
           pwd
-          find ./server -path "*/djangoenv" -prune -o -name "*.py" -print0 | xargs -0 flake8
+          find ./server -path "*/djangoenv" -prune -o -path "*/migrations" -prune -o -name "*.py" -print0 | xargs -0 flake8
           echo "Linted all the python files successfully"
 
   lint_js:
